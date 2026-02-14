@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gestor de Citas Animado</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family: 'Roboto', sans-serif;
+    background: linear-gradient(120deg,#f6d365,#fda085);
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:20px;
+    color:#222;
+  }
+
+  /* Header con filtro y botón nueva cita */
+  .header {
+    width:100%;
+    max-width:1200px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:20px;
+  }
+  .header select {
+    padding:8px 12px;
+    border-radius:10px;
+    border:none;
+    font-size:0.95rem;
+  }
+  .btn-new {
+    padding:12px 28px;
+    font-size:1rem;
+    background:#ff6b6b;
+    border:none;
+    border-radius:50px;
+    color:#fff;
+    cursor:pointer;
+    transition:0.3s;
+  }
+  .btn-new:hover { background:#ee5253; }
+
+  /* Formulario lateral */
+  .form-container {
+    position:fixed;
+    top:0;
+    right:-400px;
+    width:350px;
+    height:100%;
+    background: rgba(255,255,255,0.95);
+    padding:30px;
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+    border-left:3px solid #ff6b6b;
+    box-shadow:-5px 0 20px rgba(0,0,0,0.1);
+    transition: right 0.4s;
+    z-index:10;
+  }
+  .form-container.active { right:0; }
+  .form-container h1 { color:#ff6b6b; text-align:center; margin-bottom:10px; }
+  .form-container input, .form-container select {
+    padding:10px 12px;
+    border-radius:10px;
+    border:1px solid #ccc;
+    outline:none;
+    font-size:0.95rem;
+  }
+  .add-btn { padding:12px; border:none; border-radius:50px; background:#1dd1a1; color:#fff; font-weight:bold; cursor:pointer; }
+  .add-btn:hover { background:#10ac84; }
+
+  /* Contenedor de tarjetas */
+  .cards {
+    display:grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px,1fr));
+    gap:20px;
+    width:100%;
+    max-width:1200px;
+    justify-items:center;
+    margin-top:30px;
+  }
+
+  /* Tarjeta */
+  .card {
+    width:100%;
+    max-width:300px;
+    background: rgba(255,255,255,0.4);
+    backdrop-filter: blur(12px);
+    border-radius:20px;
+    padding:15px 20px;
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    box-shadow:0 6px 20px rgba(0,0,0,0.08);
+    border:2px solid rgba(255,255,255,0.3);
+    position:relative;
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .card:hover { transform: translateY(-5px); box-shadow:0 12px 25px rgba(0,0,0,0.15); }
+
+  .card img {
+    width:70px;
+    height:70px;
+    object-fit:cover;
+    border-radius:15px;
+    position:absolute;
+    top:-20px;
+    right:-20px;
+    border:2px solid #fff;
+    box-shadow:0 4px 10px rgba(0,0,0,0.1);
+  }
+  .card h3 { color:#ff6b6b; font-size:1.1rem; }
+  .card p { font-size:0.9rem; color:#222; }
+  .status-text.abierta { color:#1dd1a1; font-weight:bold; }
+  .status-text.terminada { color:#341f97; font-weight:bold; }
+  .status-text.eliminada { color:#ee5253; font-weight:bold; }
+
+  .card-buttons {
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px;
+    margin-top:8px;
+  }
+  .card button {
+    padding:6px 10px;
+    border-radius:50px;
+    border:none;
+    color:#fff;
+    font-size:0.85rem;
+    cursor:pointer;
+    transition:0.3s;
+  }
+  .edit-btn { background:#feca57; }
+  .edit-btn:hover { background:#ff9f43; }
+  .open-btn { background:#1dd1a1; }
+  .open-btn:hover { background:#10ac84; }
+  .done-btn { background:#341f97; }
+  .done-btn:hover { background:#5f27cd; }
+  .delete-btn { background:#ee5253; }
+  .delete-btn:hover { background:#ff6b6b; }
+
+</style>
+</head>
+<body>
+
+<div class="header">
+  <select id="statusFilter">
+    <option value="Todos">Todos</option>
+    <option value="Abierta">Abierta</option>
+    <option value="Terminada">Terminada</option>
+    <option value="Eliminada">Eliminada</option>
+  </select>
+  <button class="btn-new" id="showFormBtn">Nueva Cita</button>
+</div>
+
+<div class="form-container" id="formContainer">
+<h1>Gestor de Citas</h1>
+<input type="text" id="name" placeholder="Nombre de la mascota">
+<input type="text" id="owner" placeholder="Nombre del propietario">
+<input type="tel" id="phone" placeholder="Teléfono (10 dígitos)">
+<select id="petType">
+<option value="">Tipo de mascota</option>
+      <option value="Perro">Perro</option>
+      <option value="Gato">Gato</option>
+      <option value="Ave">Ave</option>
+      <option value="Conejo">Conejo</option>
+      <option value="Vaca">Vaca</option>
+      <option value="Cerdo">Cerdo</option>
+      <option value="Gallina">Gallina</option>
+      <option value="Tortuga">Tortuga</option>
+      <option value="Oveja">Oveja</option>
+      <option value="Caballo">Caballo</option>
+</select>
+<input type="date" id="date">
+<input type="time" id="time">
+<input type="text" id="description" placeholder="Descripción de la cita">
+<button class="add-btn" id="addAppointmentBtn">Agregar Cita</button>
+</div>
+
+<div class="cards" id="appointmentsContainer"></div>
+
+<script>
+const showFormBtn=document.getElementById('showFormBtn');
+const formContainer=document.getElementById('formContainer');
+const addBtn=document.getElementById('addAppointmentBtn');
+const container=document.getElementById('appointmentsContainer');
+const statusFilter=document.getElementById('statusFilter');
+
+const gifs={
+  Perro: 'https://i.pinimg.com/originals/86/f8/56/86f85682cf485f993dbc8fde7126152c.gif',
+  Gato: 'https://i.pinimg.com/originals/bf/62/ba/bf62bafc2d02f3e14a6b80f68d1b0ffa.gif',
+  Ave: 'https://i.pinimg.com/originals/06/b3/8a/06b38a488112e9cb8dce71f39e07d8da.gif',
+  Conejo: 'https://clipart-library.com/2024/clip-transparent-bunny-gif/clip-transparent-bunny-gif-3.gif',
+  Tortuga: 'https://images.emojiterra.com/google/noto-emoji/animated-emoji/1f422.gif',
+  Vaca: 'https://i.pinimg.com/originals/a9/ef/5b/a9ef5be6359ac0c8c4f1ae6974e1ed99.gif',
+  Gallina: 'https://i.pinimg.com/originals/a1/e7/1e/a1e71eb2109558524a68938e637ef16f.gif',
+  Cerdo: 'https://i.pinimg.com/originals/50/d0/bc/50d0bce51f01a8cfd786f06bd108bc33.gif',
+  Oveja: 'https://i.pinimg.com/originals/f9/f6/b2/f9f6b29183ee1f6b721b0703bb6c4416.gif',
+  Caballo: 'https://usagif.com/wp-content/uploads/gifs/gif-horse-107.gif',
+  Otro: 'https://media.giphy.com/media/26AHONQ79FdWZhAI0/giphy.gif'
+};
+
+const today=new Date().toISOString().split('T')[0];
+document.getElementById('date').setAttribute('min',today);
+
+const citas=[];
+
+function clearInputs(){['name','owner','phone','petType','date','time','description'].forEach(id=>document.getElementById(id).value='');}
+function generarNumeroCita(){return Math.floor(Math.random()*Date.now()).toString();}
+
+function renderCitas(){
+  container.innerHTML='';
+  const filter=statusFilter.value;
+  citas.forEach(cita=>{
+    if(filter!=='Todos' && cita.status!==filter) return;
+    const card=document.createElement('div');
+    card.classList.add('card');
+    const gifUrl = gifs[cita.petType] || gifs['Otro'] || '';
+    card.innerHTML=`
+      <h3>${cita.name} (${cita.petType})</h3>
+      <p><strong>Cita #:</strong> ${cita.numero}</p>
+      <p><strong>Propietario:</strong> ${cita.owner}</p>
+      <p><strong>Teléfono:</strong> ${cita.phone}</p>
+      <p><strong>Fecha:</strong> ${cita.date}</p>
+      <p><strong>Hora:</strong> ${cita.time}</p>
+      <p><strong>Descripción:</strong> ${cita.description}</p>
+      <p><strong>Estado:</strong> <span class="status-text ${cita.status.toLowerCase()}">${cita.status}</span></p>
+      <div class="card-buttons">
+        <button class="edit-btn">Editar</button>
+        <button class="open-btn">Abrir</button>
+        <button class="done-btn">Terminada</button>
+        <button class="delete-btn">Eliminar</button>
+      </div>
+      ${gifUrl ? `<img src="${gifUrl}" alt="${cita.petType} GIF">` : ''}
+    `;
+    card.querySelector('.edit-btn').addEventListener('click',()=>{
+      ['name','owner','phone','petType','date','time','description'].forEach(id=>document.getElementById(id).value=cita[id]);
+      citas.splice(citas.indexOf(cita),1);
+      renderCitas();
+      formContainer.classList.add('active');
+    });
+    card.querySelector('.open-btn').addEventListener('click',()=>{cita.status='Abierta'; renderCitas();});
+    card.querySelector('.done-btn').addEventListener('click',()=>{cita.status='Terminada'; renderCitas();});
+    card.querySelector('.delete-btn').addEventListener('click',()=>{
+      Swal.fire({
+        title: '¿Estás seguro?',
+        text: '¿Deseas eliminar esta cita?',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#ee5253',
+        cancelButtonColor: '#95a5a6',
+        confirmButtonText: 'Sí, eliminar',
+        cancelButtonText: 'Cancelar'
+      }).then((result)=>{
+        if(result.isConfirmed){
+          cita.status='Eliminada';
+          renderCitas();
+          Swal.fire('Eliminado', 'La cita ha sido eliminada.', 'success');
+        }
+      });
+    });
+    container.appendChild(card);
+  });
+}
+
+addBtn.addEventListener('click',()=>{
+  const name=document.getElementById('name').value.trim();
+  const owner=document.getElementById('owner').value.trim();
+  const phone=document.getElementById('phone').value.trim();
+  const petType=document.getElementById('petType').value;
+  const date=document.getElementById('date').value;
+  const time=document.getElementById('time').value;
+  const description=document.getElementById('description').value.trim();
+
+  if(!name){Swal.fire('Error', 'Por favor introduzca el nombre de la mascota.', 'warning'); return;}
+  if(!owner){Swal.fire('Error', 'Por favor introduzca el nombre del propietario.', 'warning'); return;}
+  if(!phone){Swal.fire('Error', 'Por favor introduzca el teléfono.', 'warning'); return;}
+  if(!petType){Swal.fire('Error', 'Por favor seleccione el tipo de mascota.', 'warning'); return;}
+  if(!date){Swal.fire('Error', 'Por favor seleccione la fecha de la cita.', 'warning'); return;}
+  if(!time){Swal.fire('Error', 'Por favor seleccione la hora de la cita.', 'warning'); return;}
+  if(!description){Swal.fire('Error', 'Por favor introduzca la descripción de la cita.', 'warning'); return;}
+
+  if(!/^\d{10}$/.test(phone)){Swal.fire('Error', 'El teléfono debe tener exactamente 10 dígitos.', 'warning'); return;}
+  const [h,m]=time.split(':').map(Number);
+  if(h<8||h>17||(h===17&&m>0)){Swal.fire('Error', 'La hora debe ser entre 08:00 y 17:00.', 'warning'); return;}
+
+  citas.push({numero:generarNumeroCita(), name, owner, phone, petType, date, time, description, status:'Abierta'});
+  clearInputs();
+  renderCitas();
+  formContainer.classList.remove('active');
+  Swal.fire('Éxito', 'Cita agregada correctamente.', 'success');
+});
+
+statusFilter.addEventListener('change',renderCitas);
+showFormBtn.addEventListener('click',()=>{formContainer.classList.add('active');});
+</script>
+</body>
+</html>
